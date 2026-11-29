@@ -1,29 +1,13 @@
 <template>
-  <div id="app">
-    <Navbar />
-    <router-view />
-  </div>
+  <a href="#main-content" class="lab-button skip-link">Skip to content</a>
+  <Navbar />
+  <main id="main-content" class="site-main" tabindex="-1">
+    <RouterView />
+  </main>
+  <SiteFooter />
 </template>
-
 
 <script setup>
 import Navbar from './components/Navbar.vue'
+import SiteFooter from './components/SiteFooter.vue'
 </script>
-
-<style>
-html, body {
-  height: 100%;
-  margin: 0;
-}
-
-#app {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-
-router-view {
-  flex-grow: 1;
-}
-
-</style>

@@ -1,115 +1,95 @@
 <template>
-  <section class="explore-topics text-center">
-    <div class="container">
-      <h2>Explore Topics</h2>
-      <h6>coming soon...</h6>
-      <div class="topics-container">
-
-        <div class="topic">
-          <span class="icon">🌍</span>
-          <h3>Travel & Adventure</h3>
-          <hr />
-          <p>A passion for capturing the essence of travel through photography 
-            and videography. From breathtaking landscapes to vibrant cityscapes, 
-            every journey is an opportunity to document the beauty, culture, and 
-            untold stories of the world.</p>
+  <section class="site-shell explore" :class="{ standalone }" aria-labelledby="explore-heading">
+    <component :is="standalone ? 'h1' : 'h2'" id="explore-heading" class="section-heading">
+      Explore the lab
+    </component>
+    <div class="destinations">
+      <RouterLink v-for="destination in destinations" :key="destination.to" :to="destination.to" class="destination">
+        <div>
+          <component :is="standalone ? 'h2' : 'h3'">{{ destination.title }}</component>
+          <p>{{ destination.description }}</p>
         </div>
-
-        <div class="topic">
-          <span class="icon">⚙️</span>
-          <h3>Engineering & Technology</h3>
-          <hr />
-          <p>A deep passion for software engineering, system architecture, and 
-            technology leadership — crafting scalable solutions that drive innovation 
-            and push the boundaries of what’s possible.</p>
-        </div>
-
-        <div class="topic">
-          <span class="icon">🛰️</span>
-          <h3>Science & Innovation</h3>
-          <hr />
-          <p>A passion for exploring space, artificial intelligence, and 
-            cloud computing — unraveling the possibilities of technology and 
-            its role in shaping the future of scientific discovery.</p>
-        </div>
-
-      </div>
+        <span class="route-arrow" aria-hidden="true">↗</span>
+      </RouterLink>
     </div>
   </section>
 </template>
 
+<script setup>
+defineProps({ standalone: Boolean })
+
+const destinations = [
+  { to: '/ai', title: 'AI tools', description: 'Chat with a model or see how it describes a photo.' },
+  { to: '/space', title: 'Space', description: 'See NASA’s Astronomy Picture of the Day and the story behind it.' },
+  { to: '/blog', title: 'The blog', description: 'Notes on generative AI and rocket engineering.' },
+]
+</script>
+
 <style scoped>
-  .explore-topics {
-      padding: 20px 0 28px;
-      background: #f8f9fa;
-  }
+.explore {
+  padding-block: clamp(1.25rem, 2.75vw, 2.25rem);
+}
 
-  .topics-container {
-      display: flex;
-      justify-content: center;
-      gap: 20px;
-      align-items: stretch;
-      max-width: 1100px;
-      margin: 0 auto;
-      width: 100%;
-  }
+.explore.standalone {
+  padding-top: clamp(1.5rem, 3.5vw, 2.75rem);
+}
 
-  .topic {
-      flex: 1;
-      max-width: 320px;
-      min-width: 250px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start; 
-      align-items: center;
-      padding: 16px;
-      border-radius: 10px;
-      background: white;
-      box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
-      transition: transform 0.3s ease;
-  }
+.destinations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .7rem;
+  margin-top: .85rem;
+}
 
-  .topic:hover {
-      transform: translateY(-5px);
-      box-shadow: 0px 6px 12px rgba(0, 0, 0, 0.15);
-  }
+.destination {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: .8rem;
+  padding: clamp(.85rem, 2vw, 1.2rem);
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color .2s, background-color .2s;
+}
 
-  .icon {
-      font-size: 40px;
-      margin-bottom: 10px;
-  }
+.destination:hover {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--ink);
+}
 
-  h3 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: bold;
-      text-align: center;
-  }
+.destination h2,
+.destination h3 {
+  margin: 0 0 .35rem;
+  font: 400 clamp(1.85rem, 3vw, 2.3rem)/1 var(--display);
+}
 
-  hr {
-      width: 50%;
-      margin: 10px auto;
-      border: none;
-      height: 2px;
-      background: #ddd;
-  }
+.destination p {
+  max-width: 19rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: .94rem;
+}
 
-  p {
-      text-align: center;
-      font-size: 14px;
-      color: #555;
-      line-height: 1.6;
-  }
+.route-arrow {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 1rem;
+  line-height: 1;
+}
 
-  @media (max-width: 900px) {
-      .topics-container {
-          flex-direction: column;
-          align-items: center;
-      }
-
-      .topic {
-          max-width: 280px;
-          min-width: 220px;
-      }
+@media (max-width: 46rem) {
+  .destinations {
+    grid-template-columns: 1fr;
   }
+}
 </style>

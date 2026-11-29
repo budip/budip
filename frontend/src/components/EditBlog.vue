@@ -1,35 +1,25 @@
 <template>
-    <section class="edit-blog-container">
-        <div class="content-wrapper">
-            <header class="page-header">
-                <h2 class="page-title">📝 Blog - Edit Post</h2>
-            </header>        
-
-            <form @submit.prevent="updatePost">
-                <div class="form-group">
-                    <label for="title">Title:</label>
-                    <input type="text" id="title" v-model="title" required />
-                </div>
-        
-                <div class="form-group">
-                    <label for="content">Content (Markdown Supported):</label>
-                    <textarea id="content" v-model="content" required></textarea>
-                </div>
-        
-                <div class="button-container">
-                    <button type="submit" class="action-btn save-btn">💾 Save Changes</button>
-                    <button type="button" class="action-btn cancel-btn" @click="cancelEdit">❌ Cancel</button>
-                    <button type="button" class="action-btn delete-btn" @click="deletePost">🗑️ Delete</button>
-                </div>
-            </form>
-      
-            <div v-if="successMessage" class="success-message">
-                ✅ Blog post updated! <router-link :to="`/blog/${postId}`">View post</router-link>
-            </div>
-        </div>
-    </section>
+  <section class="page-shell">
+    <header class="page-heading"><h1 class="page-title">Edit post</h1></header>
+    <form class="panel editor-form" @submit.prevent="updatePost">
+      <div>
+        <label for="title">Title</label>
+        <input id="title" v-model="title" class="field" type="text" required />
+      </div>
+      <div>
+        <label for="content">Content</label>
+        <textarea id="content" v-model="content" class="field" rows="14" placeholder="Markdown is supported." required />
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="lab-button">Save changes</button>
+        <button type="button" class="lab-button secondary" @click="cancelEdit">Cancel</button>
+        <button type="button" class="lab-button secondary danger" @click="deletePost">Delete</button>
+      </div>
+    </form>
+    <p v-if="successMessage" role="status">{{ successMessage }} <RouterLink :to="'/blog/' + postId">View post</RouterLink></p>
+  </section>
 </template>
-  
+
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -98,115 +88,3 @@ const cancelEdit = () => {
     router.push(`/blog/${postId}`);
 };
 </script>
-  
-<style scoped>
-.edit-blog-container {
-    padding: 0 0;
-}
-
-.content-wrapper {
-    max-width: 900px;
-    margin: 30px auto 40px;
-    text-align: left;
-    background: white;
-    padding: 30px;
-    border-radius: 10px;
-    box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
-}
-
-.page-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 25px;
-    padding-bottom: 12px;
-    border-bottom: 3px solid #ddd;
-}
-
-.page-title {
-    font-size: 28px;
-    font-weight: bold;
-}
-
-.form-group {
-    margin-bottom: 15px;
-}
-
-label {
-    font-weight: bold;
-    display: block;
-    margin-bottom: 5px;
-}
-
-input, textarea {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    background: #f7f7f7;
-    font-size: 16px;
-}
-
-textarea {
-    height: 400px;
-}
-
-.button-container {
-    display: flex;
-    justify-content: center;
-    gap: 15px;
-    margin-top: 20px;
-}
-
-.success-message {
-    margin-top: 15px;
-    padding: 10px;
-    background: #d4edda;
-    color: #155724;
-    border-radius: 5px;
-    text-align: center;
-}
-
-.action-btn {
-    padding: 10px 15px;
-    font-size: 14px;
-    font-weight: bold;
-    text-decoration: none;
-    border-radius: 5px;
-    display: inline-block;
-    transition: background 0.3s ease-in-out;
-}
-
-.save-btn {
-    background: #ccd9e8;
-    color: #4e4d4d;
-    border: none;
-    cursor: pointer;
-}
-
-.save-btn:hover {
-    background: #5598e0;
-}
-
-.cancel-btn {
-    background: #dad8d8;
-    color: #4e4d4d;
-    border: none;
-    cursor: pointer;
-}
-
-.cancel-btn:hover {
-    background: #ea8591;
-}
-
-.delete-btn {
-  background: #f8d7da;
-  color: #721c24;
-  border: none;
-  cursor: pointer;
-}
-
-.delete-btn:hover {
-  background: #f5c6cb;
-}
-</style>

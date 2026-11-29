@@ -1,145 +1,86 @@
 <template>
-  <section class="nasa-container">
-      <div class="content-wrapper">
-          <header class="page-header">
-              <h2 class="page-title">🛰️ NASA Astronomy Picture of the Day</h2>
-          </header>
-
-          <div v-if="apod" class="apod-content">
-              <h3 class="apod-title">{{ apod.title }}</h3>
-              <p class="apod-date">{{ formatDate(apod.date) }}</p>
-              
-              <div class="media-container">
-                  <img v-if="apod.media_type === 'image'" :src="apod.url" :alt="apod.title" class="apod-image"/>
-                  <iframe v-else :src="apod.url" frameborder="0" class="apod-video"></iframe>
-              </div>
-
-              <p class="apod-explanation">{{ apod.explanation }}</p>
-          </div>
-
-          <div v-else class="loading">Loading...</div>
+  <section class="page-shell">
+    <header class="page-heading">
+      <div>
+        <h1 class="page-title">Space</h1>
+        <p class="page-caption">NASA’s Astronomy Picture of the Day</p>
       </div>
+    </header>
+
+    <p v-if="loading" role="status">Loading today’s picture…</p>
+    <article v-else-if="apod" class="panel space-article">
+      <time :datetime="apod.date">{{ formatDate(apod.date) }}</time>
+      <h2 class="section-heading">{{ apod.title }}</h2>
+
+      <div class="space-media">
+        <img v-if="apod.media_type === 'image'" :src="apod.url" :alt="apod.title" />
+        <iframe v-else :src="apod.url" :title="apod.title" allowfullscreen></iframe>
+      </div>
+
+      <p class="space-explanation">{{ apod.explanation }}</p>
+    </article>
+    <p v-else role="alert">We couldn’t load today’s picture. Try refreshing the page.</p>
   </section>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { onMounted, ref } from 'vue'
 
-const apod = ref(null);
+const apod = ref(null)
+const loading = ref(true)
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' })
 
 onMounted(async () => {
   try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/space/apod/`);
-      const data = await response.json();
-      apod.value = data;
-  } catch (error) {
-      console.error("Error fetching APOD data:", error);
+    const apiBase = import.meta.env.VITE_API_BASE_URL || ''
+    const response = await fetch(apiBase + '/space/apod/')
+    if (!response.ok) throw new Error('Unable to fetch the picture of the day')
+    const picture = await response.json()
+    if (picture.url && picture.title) apod.value = picture
+  } catch {
+    apod.value = null
+  } finally {
+    loading.value = false
   }
-});
+})
 
-const formatDate = (dateString) => {
-  const options = { 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric' 
-  };
-  return new Date(dateString).toLocaleDateString(undefined, options);
-};
+function formatDate(dateString) {
+  return dateFormat.format(new Date(dateString))
+}
 </script>
 
 <style scoped>
-.nasa-container {
-  padding: 0 0;
+.space-article time {
+  display: block;
+  margin-bottom: .5rem;
+  color: var(--muted);
+  font-size: .9rem;
 }
 
-.content-wrapper {
-  max-width: 900px;
-  margin: 30px auto 40px; 
-  text-align: center;
-  background: white;
-  padding: 30px;
-  border-radius: 10px;
-  box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+.space-media {
+  display: grid;
+  justify-items: center;
+  margin-block: 1rem;
+  overflow: hidden;
+  border-radius: .6rem;
+  background: var(--media-background);
 }
 
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 25px;
-  padding-bottom: 12px;
-  border-bottom: 3px solid #ddd;
-}
-
-.page-title {
-  font-size: 28px;
-  font-weight: bold;
-  text-align: center;
+.space-media img {
   width: 100%;
+  max-height: 38rem;
+  object-fit: contain;
 }
 
-.apod-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.apod-title {
-  font-size: 22px;
-  font-weight: bold;
-  color: #222;
-  margin-bottom: 5px;
-  text-align: center;
-}
-
-.apod-date {
-  font-size: 16px;
-  color: #666;
-  font-style: italic;
-  margin-bottom: 20px;
-}
-
-.media-container {
+.space-media iframe {
   width: 100%;
-  display: flex;
-  justify-content: center;
-  margin-bottom: 20px;
+  aspect-ratio: 16 / 9;
+  border: 0;
 }
 
-.apod-image {
-  max-width: 50%;
-  height: auto;
-  border-radius: 10px;
-  box-shadow: 0px 6px 12px rgba(0, 0, 0, 0.2);
-  border: 3px solid #ddd;
-  transition: transform 0.3s ease-in-out;
-}
-
-.apod-image:hover {
-  transform: scale(1.02);
-}
-
-.apod-video {
-  width: 100%;
-  max-width: 700px;
-  height: 400px;
-  border-radius: 10px;
-  box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.15);
-}
-
-.apod-explanation {
-  font-size: 16px;
-  color: #444;
-  line-height: 1.6;
-  text-align: justify;
-  padding: 0 20px;
-  max-width: 800px;
-}
-
-.loading {
-  font-size: 18px;
-  font-weight: bold;
-  color: #555;
-  text-align: center;
+.space-explanation {
+  max-width: 68ch;
+  margin: 0 auto;
+  line-height: 1.75;
 }
 </style>
