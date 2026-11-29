@@ -21,13 +21,16 @@ const routes = [
   { path: '/about', component: About },
   { path: '/space', component: Space },
   { path: '/ai', name: 'AI Tools', component: AIPage },
-  { path: '/explore', component: ExploreTopics },
+  { path: '/explore', component: ExploreTopics, props: { standalone: true } },
   { path: '/console', name: 'Console', component: Console },
 ]
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
+  scrollBehavior(to, from, savedPosition) {
+    return savedPosition || { top: 0 }
+  },
 })
 
 export default router

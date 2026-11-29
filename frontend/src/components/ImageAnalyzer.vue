@@ -1,117 +1,92 @@
 <template>
-  <div class="image-analyzer-container">
-    <p class="analyzer-intro">
-      <strong>Upload a photo</strong> and let AI describe what it sees.<br /><br />
+  <section aria-label="Image analyzer">
+    <p class="upload-intro">Get a caption, alt text, and a description for a photo. Images are sent to OpenAI for analysis.</p>
 
-      <strong>How it works:</strong><br />
-      1. Choose an image or photo from your device<br />
-      2. Click the <em>Analyze Image</em> button and wait a few seconds while the AI processes it<br /><br />
+    <form class="upload-form" @submit.prevent="submitImage">
+      <label for="analysis-image">Choose an image</label>
+      <input id="analysis-image" class="field" type="file" accept="image/*" :disabled="loading" @change="onFileChange" />
+      <button class="lab-button" type="submit" :disabled="!imageFile || loading">Analyze image</button>
+    </form>
 
-      🔐 <strong>Privacy notice:</strong><br />
-      Your image is never stored or shared. It’s processed in memory only and sent anonymously to OpenAI.  
-      It is <strong>not</strong> used to train any models.
-    </p>
+    <p v-if="loading" class="analysis-status" role="status">Analyzing your image…</p>
+    <p v-else-if="errorMessage" class="analysis-status analysis-error" role="alert">{{ errorMessage }}</p>
 
-    <!-- Upload + Button -->
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 mb-6">
-      <input type="file" accept="image/*" @change="onFileChange" class="file-input" />
-      <button
-        @click="submitImage"
-        class="send-btn"
-        :disabled="!imageFile || loading"
-      >
-        {{ loading ? "Analyzing..." : "Analyze Image" }}
-      </button>
-    </div>
-
-    <!-- Grid Layout -->
-    <div class="grid-container" v-if="previewUrl">
-      <!-- Left: Image -->
-      <div class="image-preview">
-        <img :src="previewUrl" alt="Preview" />
-      </div>
-
-      <!-- Right: Results -->
-      <div v-if="parsedResponse.title || parsedResponse.caption || parsedResponse.categories.length" class="result-box">
-        <h3 class="text-xl font-semibold mb-2">{{ parsedResponse.title }}</h3>
-
-        <p v-if="parsedResponse.caption" class="text-gray-700 mb-2">
-          <strong>Caption:</strong> {{ parsedResponse.caption }}
-        </p>
-
-        <p v-if="parsedResponse.categories.length" class="text-gray-600 text-sm mb-1">
-          <strong>Categories:</strong> {{ parsedResponse.categories.join(', ') }}
-        </p>
-
-        <p v-if="parsedResponse.alt_text" class="text-gray-600 text-sm">
-          <strong>Alt Text:</strong> {{ parsedResponse.alt_text }}
-        </p>
-
-        <p v-if="parsedResponse.description" class="text-gray-600 text-sm">
-          <strong>Description:</strong> {{ parsedResponse.description }}
-        </p>
-
-        <!-- New: Show Prices -->
-        <div v-if="parsedResponse.prices && parsedResponse.prices.length" class="mt-6">
-          <h3 class="text-xl font-semibold mb-2">Available Prices</h3>
-          <ul class="text-gray-700">
-            <li v-for="item in parsedResponse.prices" :key="item.store" class="mb-1">
-              <a :href="item.url" target="_blank" class="text-blue-600 hover:underline">
-                {{ item.store }}: ${{ item.price }}
-              </a>
+    <div v-if="previewUrl" class="analysis-grid">
+      <img :src="previewUrl" alt="Selected image preview" />
+      <div v-if="analysis" class="analysis-result" role="status">
+        <h2 class="section-heading">{{ analysis.title }}</h2>
+        <dl>
+          <template v-if="analysis.caption"><dt>Caption</dt><dd>{{ analysis.caption }}</dd></template>
+          <template v-if="analysis.categories?.length"><dt>Categories</dt><dd>{{ analysis.categories.join(', ') }}</dd></template>
+          <template v-if="analysis.alt_text"><dt>Alt text</dt><dd>{{ analysis.alt_text }}</dd></template>
+          <template v-if="analysis.description"><dt>Description</dt><dd class="description">{{ analysis.description }}</dd></template>
+        </dl>
+        <div v-if="analysis.prices?.length">
+          <h3>Example prices</h3>
+          <ul>
+            <li v-for="item in analysis.prices" :key="item.store">
+              <a :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.store }} · ${{ item.price }}</a>
             </li>
           </ul>
         </div>
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import axios from 'axios'
 
 const imageFile = ref(null)
-const previewUrl = ref(null)
-const parsedResponse = ref({
-  title: '',
-  caption: '',
-  categories: [],
-  alt_text: '',
-  description: '',
-  prices: []
-})
+const previewUrl = ref('')
+const analysis = ref(null)
 const loading = ref(false)
+const errorMessage = ref('')
 
-function onFileChange(event) {
-  const file = event.target.files[0]
-  if (file) {
-    imageFile.value = file
-    previewUrl.value = URL.createObjectURL(file)
-    parsedResponse.value = { title: '', caption: '', categories: [], alt_text: '', description: '', prices: [] }
-  }
+function clearPreview() {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
 }
 
+function onFileChange(event) {
+  clearPreview()
+  imageFile.value = event.target.files[0] || null
+  previewUrl.value = imageFile.value ? URL.createObjectURL(imageFile.value) : ''
+  analysis.value = null
+  errorMessage.value = ''
+}
+
+onBeforeUnmount(clearPreview)
+
 async function submitImage() {
-  if (!imageFile.value) return
-
+  if (!imageFile.value || loading.value) return
   loading.value = true
-  parsedResponse.value = { title: '', caption: '', categories: [], alt_text: '', description: '', prices: [] }
+  errorMessage.value = ''
+  analysis.value = null
 
-  const formData = new FormData()
-  formData.append('image', imageFile.value)
+  const body = new FormData()
+  body.append('image', imageFile.value)
 
   try {
-    const response = await axios.post('/api/ai/analyze-image/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
-
-    parsedResponse.value = response.data
-
-    console.log('✅ Backend response:', parsedResponse.value)
+    const response = await axios.post('/api/ai/analyze-image/', body, { timeout: 35_000 })
+    if (typeof response.data?.title !== 'string' || !response.data.title.trim()) {
+      errorMessage.value = 'The analyzer returned an unexpected result. Try again.'
+      return
+    }
+    analysis.value = response.data
   } catch (error) {
-    console.error('⚠️ Error analyzing image:', error)
-    parsedResponse.value = { title: '', caption: '', categories: [], alt_text: '', description: '', prices: [] }
+    const serverMessage = error.response?.data?.error
+    if (error.code === 'ECONNABORTED' || error.response?.status === 504) {
+      errorMessage.value = 'Image analysis took too long. Try again.'
+    } else if (error.response?.status === 413) {
+      errorMessage.value = 'This image is too large to upload. Choose a smaller file.'
+    } else if (!error.response) {
+      errorMessage.value = 'Couldn’t reach the image analyzer. Check your connection and try again.'
+    } else {
+      errorMessage.value = typeof serverMessage === 'string' && serverMessage
+        ? serverMessage
+        : 'The image couldn’t be analyzed. Try again in a moment.'
+    }
   } finally {
     loading.value = false
   }
@@ -119,66 +94,84 @@ async function submitImage() {
 </script>
 
 <style scoped>
-.image-analyzer-container {
-  padding-top: 0px;
+.upload-intro {
+  max-width: 36rem;
+  color: var(--muted);
 }
 
-.analyzer-intro {
-  font-size: 16px;
-  color: #444;
-  margin-bottom: 40px;
-  line-height: 1.6;
-}
-
-.file-input {
-  padding: 6px 8px;
-  font-size: 16px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-}
-
-.send-btn {
-  display: inline-block;
-  padding: 10px 20px;
-  background-color: #6bb87b;
-  color: #fff;
-  font-weight: bold;
-  font-size: 16px;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.2s ease-in-out;
-}
-
-.send-btn:hover {
-  background-color: #48995e;
-}
-
-.send-btn:disabled {
-  background-color: #bbb;
-  cursor: not-allowed;
-}
-
-.grid-container {
+.upload-form {
   display: grid;
-  grid-template-columns: 200px 1fr;
-  gap: 24px;
-  margin-top: 24px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem .55rem;
+}
+
+.upload-form label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.upload-form input {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .35rem .5rem;
+}
+
+.upload-form input::file-selector-button {
+  margin-right: .65rem;
+  padding: .35rem .55rem;
+  border: 0;
+  border-radius: .25rem;
+  background: var(--wash);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+}
+
+.analysis-status {
+  margin: .85rem 0 0;
+  color: var(--muted);
+}
+
+.analysis-error {
+  color: var(--error);
+}
+
+.analysis-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: start;
+  gap: 1.4rem;
+  margin-top: 1.5rem;
 }
 
-.image-preview img {
-  width: 200px;
-  height: 200px;
-  object-fit: cover;
-  border-radius: 8px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+.analysis-grid img {
+  width: 100%;
+  max-height: 19rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  background: var(--canvas);
+  object-fit: contain;
 }
 
-.result-box {
-  padding: 20px;
-  background-color: #fff;
-  border-radius: 12px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+.analysis-result h2 {
+  margin-bottom: .9rem;
+  font-size: 2.75rem;
+}
+
+.analysis-result h3 {
+  font-size: 1.05rem;
+}
+
+.description {
+  white-space: pre-line;
+}
+
+@media (max-width: 38rem) {
+  .upload-form,
+  .analysis-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

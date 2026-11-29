@@ -1,171 +1,110 @@
 <template>
-    <section class="blog-detail-container">
-        <div class="content-wrapper">
-            <header class="page-header">
-                <h2 class="page-title">📝 Blog - Details</h2>
-            </header>
+  <section class="page-shell article-shell">
+    <RouterLink to="/blog" class="back-link">← All posts</RouterLink>
 
-            <div v-if="loading" class="loading">Loading...</div>
-            <div v-else-if="blogPost">
-                <h2 class="post-title">{{ blogPost.title }}</h2>
-                <p class="date">{{ formatDate(blogPost.created_at) }}</p>
-                <div class="content" v-html="renderMarkdown(blogPost.content)"></div>
-                
-                <div class="button-container">
-                    <router-link to="/blog" class="action-btn back-btn">← Back to Blog</router-link>
-                    <router-link :to="`/blog/${blogPost.id}/edit`" class="action-btn edit-btn">✏️ Edit Post</router-link>            
-                </div>        
-            </div>
-            <div v-else class="error">Blog post not found.</div>
-        </div>
-    </section>
+    <p v-if="loading" role="status">Loading post…</p>
+    <article v-else-if="blogPost">
+      <header class="article-heading">
+        <time :datetime="blogPost.created_at">{{ formatDate(blogPost.created_at) }}</time>
+        <h1 class="page-title">{{ blogPost.title }}</h1>
+      </header>
+      <div class="article-body" v-html="renderMarkdown(blogPost.content)"></div>
+      <RouterLink :to="'/blog/' + blogPost.id + '/edit'" class="lab-button secondary">Edit post</RouterLink>
+    </article>
+    <p v-else role="alert">This blog post couldn’t be loaded.</p>
+  </section>
 </template>
-  
+
 <script setup>
-import { ref, onMounted } from 'vue';
-import { useRoute } from 'vue-router';
-import { marked } from 'marked';
+import { ref, watch } from 'vue'
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 
-const route = useRoute();
-const blogPost = ref(null);
-const loading = ref(true);
+const props = defineProps({ id: { type: String, required: true } })
+const blogPost = ref(null)
+const loading = ref(true)
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' })
 
-onMounted(async () => {
-    try {
-        const response = await fetch(`/api/posts/${route.params.id}/`);
-        if (!response.ok) throw new Error("Post not found");
-        blogPost.value = await response.json();
-    } catch (error) {
-        console.error("Error fetching blog post:", error);
-        blogPost.value = null;
-    } finally {
-        loading.value = false;
-    }
-});
+watch(() => props.id, async (id, _, onCleanup) => {
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  loading.value = true
+  blogPost.value = null
+  try {
+    const response = await fetch('/api/posts/' + id + '/', { signal: controller.signal })
+    if (!response.ok) throw new Error('Unable to fetch post')
+    const post = await response.json()
+    if (!controller.signal.aborted) blogPost.value = post
+  } catch {
+    // The empty state covers an unavailable post.
+  } finally {
+    if (!controller.signal.aborted) loading.value = false
+  }
+}, { immediate: true })
 
-const formatDate = (dateString) => {
-    const options = { 
-        year: 'numeric', 
-        month: 'long', 
-        day: 'numeric', 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit', 
-        hour12: true
-    };
-    return new Date(dateString).toLocaleString(undefined, options);
-};
+function formatDate(dateString) {
+  return dateFormat.format(new Date(dateString))
+}
 
-const renderMarkdown = (content) => {
-    return marked(content);
-};
+function renderMarkdown(content) {
+  return DOMPurify.sanitize(marked.parse(content))
+}
 </script>
-  
+
 <style scoped>
-.blog-detail-container {
-    padding: 0 0;
+.article-shell {
+  max-width: 49rem;
 }
 
-.content-wrapper {
-    max-width: 900px;
-    margin: 30px auto 40px;
-    text-align: left;
-    background: white;
-    padding: 30px;
-    border-radius: 10px;
-    box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+.back-link {
+  display: inline-block;
+  margin-bottom: 1.1rem;
+  font-weight: 650;
 }
 
-.page-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 25px;
-    padding-bottom: 12px;
-    border-bottom: 3px solid #ddd;
+.article-heading {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+time {
+  display: block;
+  margin-bottom: .6rem;
+  color: var(--muted);
+  font-size: .87rem;
 }
 
 .page-title {
-    font-size: 28px;
-    font-weight: bold;
+  font-size: clamp(2.9rem, 7vw, 5.2rem);
+  overflow-wrap: anywhere;
 }
 
-.loading, .error {
-    font-size: 18px;
-    color: #555;
-    text-align: center;
+.article-body {
+  margin-bottom: 1.5rem;
+  font-size: clamp(1rem, 1.7vw, 1.12rem);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
 }
 
-.post-title {
-    font-size: 24px;
-    color: #222;
-    font-weight: bold;
-    margin-bottom: 10px;
+.article-body :deep(img) {
+  max-width: 100%;
+  height: auto;
 }
 
-.date {
-    font-size: 14px;
-    color: #888;
-    font-style: italic;
+.article-body :deep(pre),
+.article-body :deep(code) {
+  border-radius: .3rem;
+  background: var(--wash);
+  color: var(--ink);
 }
 
-.content {
-    font-size: 16px;
-    line-height: 1.6;
-    margin-top: 20px;
-    margin-bottom: 50px;
+.article-body :deep(pre) {
+  overflow-x: auto;
+  padding: 1rem;
 }
 
-.content h1, .content h2, .content h3 {
-    color: #222;
-}
-
-.content code {
-    background: #f4f4f4;
-    padding: 5px;
-    border-radius: 5px;
-}
-
-.content pre {
-    background: #f4f4f4;
-    padding: 10px;
-    border-radius: 5px;
-    overflow-x: auto;
-}
-
-.button-container {
-    display: flex;
-    justify-content: center;
-    gap: 15px;
-    margin-top: 20px;
-}
-
-.action-btn {
-    padding: 10px 15px;
-    font-size: 14px;
-    font-weight: bold;
-    text-decoration: none;
-    border-radius: 5px;
-    display: inline-block;
-    transition: background 0.3s ease-in-out;
-}
-
-.edit-btn {
-    background: #ead9a5;
-    color: #4e4d4d;
-}
-
-.edit-btn:hover {
-    background: #e0a800;
-}
-
-/* Back Button */
-.back-btn {
-    background: #8bb0d9;
-    color: white;
-}
-
-.back-btn:hover {
-    background: #0056b3;
+.article-body :deep(code) {
+  padding: .15em .3em;
 }
 </style>

@@ -3,8 +3,8 @@ dj-database-url>=1.0.0
 django-cors-headers
 djangorestframework
 gunicorn
-kafka-python==2.0.2
-openai>=1.0.0
+kafka-python==2.3.2
+openai>=1.77.0
 psycopg2-binary
 python-dotenv
 requests

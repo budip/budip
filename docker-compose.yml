@@ -17,25 +17,42 @@ services:
       - "5173:5173"
     environment:
       - NODE_ENV=development
+      - API_PROXY_TARGET=http://backend:8000
     depends_on:
       - backend
 
   backend:
-    build:
+    build: &backend-build
       context: ./backend
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
-    env_file:
+    env_file: &backend-env
       - ./backend/.env
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  session-cleanup:
+    build: *backend-build
+    env_file: *backend-env
+    command: ["sh", "-ec", "while true; do python manage.py clearsessions; sleep 86400; done"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
 
   db:
-    image: postgres
+    image: ${POSTGRES_IMAGE:-postgres:17}
     restart: always
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $POSTGRES_USER"]
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 10s
       timeout: 5s
       retries: 5

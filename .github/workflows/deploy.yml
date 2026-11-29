@@ -47,7 +47,7 @@ jobs:
 
             # Install dependencies
             echo "Installing dependencies..."
-            npm install --omit=dev
+            npm ci --omit=dev
 
             # Set up environment variables
             echo "OPENAI_API_KEY=${{ env.OPENAI_API_KEY }}" > .env

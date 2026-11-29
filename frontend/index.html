@@ -2,9 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vite + Vue</title>
+    <meta name="description" content="Budi Prasetya Chen works on generative AI in the spaceflight industry and shares AI experiments and writing on rocket engineering." />
+    <title>Digital Lab · Budi Prasetya Chen</title>
+    <script>
+      let savedTheme;
+      try {
+        savedTheme = localStorage.getItem('digital-lab-theme');
+      } catch {}
+      if (savedTheme !== 'light' && savedTheme !== 'dark') {
+        savedTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = savedTheme;
+    </script>
   </head>
   <body>
     <div id="app"></div>

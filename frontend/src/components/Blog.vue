@@ -1,159 +1,124 @@
 <template>
-    <div class="container">
-      <header class="page-header">
-        <h2 class="page-title">📝 Blog</h2>
-        <router-link to="/blog/new" class="new-post-btn">+ New Post</router-link>
-      </header>
-  
-      <div v-if="loading" class="loading">Loading blog posts...</div>
-  
-      <div v-else class="post-list">
-        <div v-for="post in blogPosts" :key="post.id" class="blog-post">
-          <router-link :to="`/blog/${post.id}`" class="post-title">{{ post.title }}</router-link>
-          <p class="date">{{ formatDate(post.created_at) }}</p>
-          <div class="content-preview" v-html="renderMarkdown(post.content, 200)"></div>
-        </div>
+  <section class="page-shell">
+    <header class="page-heading">
+      <div>
+        <h1 class="page-title">Blog</h1>
+        <p class="page-caption">Notes on software, science, and the things I’m learning along the way.</p>
       </div>
+      <RouterLink to="/blog/new" class="lab-button secondary">New post <span aria-hidden="true">+</span></RouterLink>
+    </header>
+
+    <p v-if="loading" role="status">Loading posts…</p>
+    <p v-else-if="loadFailed" role="alert">Couldn’t load posts. Try refreshing the page.</p>
+    <p v-else-if="!blogPosts.length">There are no posts yet.</p>
+    <div v-else class="post-list">
+      <article v-for="post in blogPosts" :key="post.id" class="post-row">
+        <time :datetime="post.created_at">{{ formatDate(post.created_at) }}</time>
+        <div class="post-copy">
+          <h2>
+            <RouterLink :to="{ path: '/blog/' + post.id }">{{ post.title }}</RouterLink>
+          </h2>
+          <div class="content-preview" v-html="renderMarkdown(post.content)"></div>
+        </div>
+      </article>
     </div>
-  </template>
-  
-  <script setup>
-  import { ref, onMounted } from 'vue'
-  import { marked } from 'marked'
-  import DOMPurify from 'dompurify'
-  
-  const blogPosts = ref([])
-  const loading = ref(true)
-  
-  onMounted(async () => {
-    try {
-      const response = await fetch('/api/posts/')
-      blogPosts.value = await response.json()
-      loading.value = false
-    } catch (error) {
-      console.error("Error fetching blog posts:", error)
-      loading.value = false
-    }
-  })
-  
-  const formatDate = (dateString) => {
-    const options = {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true
-    }
-    return new Date(dateString).toLocaleString(undefined, options)
+  </section>
+</template>
+
+<script setup>
+import { onMounted, ref } from 'vue'
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
+
+const blogPosts = ref([])
+const loading = ref(true)
+const loadFailed = ref(false)
+
+onMounted(async () => {
+  try {
+    const response = await fetch('/api/posts/')
+    if (!response.ok) throw new Error('Unable to fetch posts')
+    blogPosts.value = await response.json()
+  } catch {
+    loadFailed.value = true
+  } finally {
+    loading.value = false
   }
-  
-  const renderMarkdown = (text, length = 200) => {
-    const truncated = text.length > length ? text.substring(0, length) + '...' : text
-    return DOMPurify.sanitize(marked.parse(truncated))
+})
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+
+function formatDate(dateString) {
+  return dateFormat.format(new Date(dateString))
+}
+
+function renderMarkdown(text) {
+  const excerpt = text.length > 200 ? text.slice(0, 200) + '…' : text
+  return DOMPurify.sanitize(marked.parse(excerpt))
+}
+</script>
+
+<style scoped>
+.post-list {
+  border-top: 1px solid var(--line);
+}
+
+.post-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 4fr);
+  gap: .5rem 1.55rem;
+  padding-block: clamp(1rem, 2.25vw, 1.4rem);
+  border-bottom: 1px solid var(--line);
+}
+
+time {
+  padding-top: .25rem;
+  color: var(--muted);
+  font-size: .87rem;
+}
+
+h2 {
+  margin: 0 0 .42rem;
+  font: 400 clamp(2.1rem, 4vw, 2.85rem)/1.05 var(--display);
+}
+
+h2 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+h2 a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.content-preview {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.content-preview :deep(h1),
+.content-preview :deep(h2),
+.content-preview :deep(h3),
+.content-preview :deep(h4) {
+  margin-block: .5rem .2rem;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.content-preview :deep(> :last-child) {
+  margin-bottom: 0;
+}
+
+.content-preview :deep(img) {
+  max-width: 100%;
+  max-height: 12rem;
+  object-fit: contain;
+}
+
+@media (max-width: 36rem) {
+  .post-row {
+    grid-template-columns: 1fr;
   }
-  </script>
-  
-  <style scoped>
-  .container {
-    max-width: 900px;
-    margin: 20px auto 40px;
-    text-align: left;
-    background: white;
-    padding: 30px;
-    border-radius: 10px;
-    box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
-  }
-  
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 2px solid #ddd;
-    padding-bottom: 12px;
-    margin-bottom: 25px;
-  }
-  
-  .page-title {
-    font-size: 26px;
-    font-weight: bold;
-    color: #333;
-    display: flex;
-    align-items: center;
-  }
-  
-  .new-post-btn {
-    padding: 10px 15px;
-    background: #81b58d;
-    color: white;
-    font-weight: bold;
-    text-decoration: none;
-    border-radius: 5px;
-    transition: background 0.3s ease-in-out;
-  }
-  
-  .new-post-btn:hover {
-    background: #2f8a42;
-  }
-  
-  .post-list {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-  }
-  
-  .blog-post {
-    background: white;
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.05);
-    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
-    border-left: 4px solid #c7949b;
-  }
-  
-  .blog-post:hover {
-    transform: translateY(-2px);
-    box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
-  }
-  
-  .post-title {
-    font-size: 20px;
-    font-weight: bold;
-    color: #4267b2;
-    text-decoration: none;
-    display: block;
-    margin-bottom: 5px;
-  }
-  
-  .post-title:hover {
-    text-decoration: underline;
-  }
-  
-  .date {
-    font-size: 14px;
-    color: #666;
-    margin-bottom: 10px;
-  }
-  
-  .content-preview {
-    font-size: 16px;
-    color: #333;
-    line-height: 1.5;
-  }
-  
-  /* optional: style markdown output */
-  .content-preview em {
-    font-style: italic;
-  }
-  .content-preview strong {
-    font-weight: bold;
-  }
-  .content-preview ul {
-    padding-left: 20px;
-    margin: 10px 0;
-  }
-  .content-preview li {
-    list-style-type: disc;
-  }
-  </style>
+}
+</style>
