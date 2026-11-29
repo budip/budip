@@ -9,5 +9,10 @@ psycopg2-binary
 python-dotenv
 requests
 whitenoise
-Pillow
 marked
+
+# PyTorch additions
+numpy==1.26.4
+torch==2.2.0
+torchvision==0.17.0
+Pillow==10.2.0
