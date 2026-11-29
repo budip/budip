@@ -1,7 +1,7 @@
 // Import required modules
 const express = require('express');
 const bodyParser = require('body-parser');
-const { Configuration, OpenAIApi } = require('openai');
+const { OpenAI } = require('openai');
 require('dotenv').config();
 
 // Validate API key
@@ -11,10 +11,14 @@ if (!process.env.OPENAI_API_KEY) {
 }
 
 // Initialize OpenAI API
-const configuration = new Configuration({
+const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
+  timeout: 20000,
+  maxRetries: 0,
 });
-const openai = new OpenAIApi(configuration);
+const defaultModel = 'gpt-6-luna';
+const model = process.env.OPENAI_MODEL || defaultModel;
+const effort = process.env.OPENAI_REASONING_EFFORT || (model === defaultModel ? 'none' : undefined);
 
 // Create an Express app
 const app = express();
@@ -40,15 +44,23 @@ app.post('/chat', async (req, res) => {
 
   try {
     // Call OpenAI API
-    const response = await openai.createChatCompletion({
-      model: 'chatgpt-4o-latest',
-      messages: [{ role: 'user', content: message }],
+    const response = await openai.responses.create({
+      model,
+      input: message,
+      ...(effort ? { reasoning: { effort } } : {}),
+      max_output_tokens: 1600,
+      store: false,
     });
-
-    // Respond with OpenAI's reply
-    res.json({ response: response.data.choices[0].message.content });
+    const output = response.output_text?.trim();
+    if (output && response.status === 'completed') {
+      return res.json({ response: output });
+    }
+    if (output && response.status === 'incomplete' && response.incomplete_details?.reason === 'max_output_tokens') {
+      return res.json({ response: output + '\n\n*Response truncated at the output limit.*' });
+    }
+    return res.status(502).json({ error: 'Failed to process your request.' });
   } catch (error) {
-    console.error('Error connecting to OpenAI API:', error.message);
+    console.error('Error connecting to OpenAI API:', error.name);
 
     // Send error response to the client
     res.status(500).json({ error: 'Failed to process your request.' });

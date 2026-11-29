@@ -79,6 +79,14 @@ An AI-powered image analysis tool integrated into the assistant. Built with Open
 
 <br>
 
+## Local development
+
+Docker Compose waits for PostgreSQL, runs Django migrations before starting Gunicorn, and clears expired Django sessions daily. The database image defaults to PostgreSQL 17 to match the existing volume layout. Set `POSTGRES_IMAGE` to the matching image if your existing volume uses another compatible PostgreSQL major version.
+
+The Vue chat uses the same-origin `/api/ai/chat/` endpoint. Vite forwards `/api` to Django on `127.0.0.1:8000` outside Docker. Compose sets `API_PROXY_TARGET` to the backend service address.
+
+The default OpenAI model is `gpt-6-luna`. Set `OPENAI_MODEL` to use another Responses API model. Custom models use their default reasoning effort unless `OPENAI_REASONING_EFFORT` is set to a value the selected model supports.
+
 ## 🚀 CI/CD & Deployment
 
 This project uses **GitHub Actions** for continuous integration and deployment. Key steps in the pipeline include:

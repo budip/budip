@@ -1,137 +1,121 @@
+import base64
 import json
 import logging
-import base64
-import traceback
-from PIL import Image
+import os
 from io import BytesIO
-import openai
 
+import openai
 from django.conf import settings
+from PIL import Image, ImageOps
+
 from .price_finder import fetch_prices_from_stores
 
-# Configure logging
-logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
-# OpenAI API configuration
 openai.api_key = settings.OPENAI_API_KEY
+openai.max_retries = 0
+DEFAULT_OPENAI_MODEL = "gpt-6-luna"
+OPENAI_MODEL = os.getenv("OPENAI_MODEL") or DEFAULT_OPENAI_MODEL
+OPENAI_REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT")
 
-# Simple in-memory history
-user_histories = {}
+CHAT_INSTRUCTIONS = "You are a helpful assistant. Format all responses in Markdown unless instructed otherwise."
+IMAGE_INSTRUCTIONS = (
+    "Give the image a short title, a one-line caption, descriptive alt text, "
+    "2–4 category keywords, and a natural description of 1–3 paragraphs. "
+    "If the image shows a recognizable product, supply a shopping search query. "
+    "Otherwise, use an empty search query."
+)
+IMAGE_ANALYSIS_FORMAT = {
+    "type": "json_schema",
+    "name": "image_analysis",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "caption": {"type": "string"},
+            "alt_text": {"type": "string"},
+            "categories": {"type": "array", "items": {"type": "string"}},
+            "description": {"type": "string"},
+            "search_query": {"type": "string"},
+        },
+        "required": ["title", "caption", "alt_text", "categories", "description", "search_query"],
+        "additionalProperties": False,
+    },
+}
+BUYABLE_CATEGORIES = {
+    "electronics", "appliances", "furniture", "clothing", "tools", "sports",
+    "household", "toys", "home decor", "garden", "office supplies",
+}
+
+
+class OpenAIResponseError(Exception):
+    """The model did not return usable output."""
+
+
+def request_openai_output(*, input, max_output_tokens, allow_truncated=False, **options):
+    effort = OPENAI_REASONING_EFFORT
+    if not effort and OPENAI_MODEL == DEFAULT_OPENAI_MODEL:
+        effort = "none"
+    if effort:
+        options["reasoning"] = {"effort": effort}
+
+    response = openai.responses.create(
+        model=OPENAI_MODEL,
+        input=input,
+        max_output_tokens=max_output_tokens,
+        store=False,
+        timeout=20,
+        **options,
+    )
+    output = response.output_text.strip()
+    if output and response.status == "completed":
+        return output
+    if (
+        output
+        and allow_truncated
+        and response.status == "incomplete"
+        and getattr(response.incomplete_details, "reason", None) == "max_output_tokens"
+    ):
+        return output + "\n\n*Response truncated at the output limit.*"
+    raise OpenAIResponseError("The model returned no usable answer.")
 
 
 def analyze_uploaded_image(uploaded_file):
-    try:
-        # Resize and prepare image
-        image = Image.open(uploaded_file)
-        if image.width > 1024:
-            ratio = 1024 / float(image.width)
-            new_height = int(image.height * ratio)
-            image = image.resize((1024, new_height), Image.LANCZOS)
-
+    with Image.open(uploaded_file) as image:
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
         buffer = BytesIO()
         image.save(buffer, format="JPEG", quality=85)
-        buffer.seek(0)
 
-        base64_image = base64.b64encode(buffer.read()).decode("utf-8")
-        image_data_url = f"data:image/jpeg;base64,{base64_image}"
-
-        # Vision prompt
-        vision_prompt = (
-            "Respond only with a raw JSON object containing the following fields:\n"
-            "- 'title': a short, catchy title for the image.\n"
-            "- 'caption': a concise one-line caption.\n"
-            "- 'alt_text': a clear, descriptive alt text.\n"
-            "- 'categories': an array of 2–4 relevant keywords that describe the image.\n"
-            "- 'description': 1–3 paragraphs describing the image naturally.\n"
-            "- 'search_query': a string that could be used to find this item online for shopping.\n"
-            "Respond in strict JSON format without any markdown or triple backticks."
-        )
-
-        messages = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "image_url", "image_url": {"url": image_data_url}},
-                    {"type": "text", "text": vision_prompt}
-                ]
-            }
-        ]
-
-        logger.debug(f"Sending to OpenAI Vision API")
-        response = openai.chat.completions.create(
-            model="gpt-4-turbo",
-            messages=messages,
-            temperature=0.7,
-            max_tokens=400
-        )
-
-        reply_text = response.choices[0].message.content.strip()
-        logger.debug(f"OpenAI raw reply:\n{reply_text}")
-
-        # 🧹 Clean unexpected triple backticks if present
-        if reply_text.startswith("```"):
-            reply_text = reply_text.lstrip("`").strip()
-            if reply_text.lower().startswith("json"):
-                reply_text = reply_text[4:].strip()
-            reply_text = reply_text.rstrip("`").strip()
-
-        parsed_reply = json.loads(reply_text)
-
-        search_query = parsed_reply.get("search_query")
-        categories = parsed_reply.get("categories", [])
-
-        # 🛒 Check if categories are buyable
-        buyable_keywords = {
-            "Electronics", "Appliances", "Furniture", "Clothing", "Tools",
-            "Sports", "Household", "Toys", "Home Decor", "Garden", "Office Supplies"
-        }
-
-        # Case insensitive matching
-        is_buyable = any(
-            category.lower() in (word.lower() for word in buyable_keywords)
-            for category in categories
-        )
-
-        if search_query and is_buyable:
-            logger.debug(f"🛒 Buyable item detected: {search_query}")
-            prices = fetch_prices_from_stores(search_query)
-            parsed_reply["prices"] = prices
-        else:
-            logger.info(f"Not a buyable item based on categories {categories}. Skipping price fetch.")
-
-        return parsed_reply
-
-    except Exception as e:
-        logger.error(f"❌ Error analyzing uploaded image: {str(e)}")
-        traceback.print_exc()
-        raise e
-
-
-def get_openai_response(prompt, user_id=1):
+    image_data = base64.b64encode(buffer.getvalue()).decode("ascii")
+    output = request_openai_output(
+        input=[{
+            "role": "user",
+            "content": [
+                {"type": "input_text", "text": IMAGE_INSTRUCTIONS},
+                {"type": "input_image", "image_url": f"data:image/jpeg;base64,{image_data}", "detail": "auto"},
+            ],
+        }],
+        text={"format": IMAGE_ANALYSIS_FORMAT},
+        max_output_tokens=800,
+    )
     try:
-        if user_id not in user_histories:
-            user_histories[user_id] = [{
-                "role": "system",
-                "content": "You are a helpful assistant. Format all responses in Markdown unless instructed otherwise."
-            }]
+        analysis = json.loads(output)
+    except json.JSONDecodeError as exc:
+        raise OpenAIResponseError("The model returned an invalid image analysis.") from exc
 
-        user_histories[user_id].append({"role": "user", "content": prompt})
-        logger.debug(f"[User {user_id}] Prompt: {prompt}")
+    search_query = analysis["search_query"]
+    if search_query and any(category.lower() in BUYABLE_CATEGORIES for category in analysis["categories"]):
+        analysis["prices"] = fetch_prices_from_stores(search_query)
 
-        response = openai.chat.completions.create(
-            model="gpt-4-turbo",
-            messages=user_histories[user_id],
-            temperature=0.7,
-        )
+    return analysis
 
-        logger.debug(f"[User {user_id}] Full response: {response}")
 
-        reply = response.choices[0].message.content.strip()
-        user_histories[user_id].append({"role": "assistant", "content": reply})
-        return reply
-
-    except Exception as e:
-        logger.error(f"[User {user_id}] Error during OpenAI call: {str(e)}")
-        traceback.print_exc()
-        return "⚠️ Sorry, there was a problem getting a response from the AI."
+def get_openai_response(prompt, history=()):
+    return request_openai_output(
+        input=[*history, {"role": "user", "content": prompt}],
+        instructions=CHAT_INSTRUCTIONS,
+        max_output_tokens=1600,
+        allow_truncated=True,
+    )
