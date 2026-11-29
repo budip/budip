@@ -6,9 +6,7 @@ WORKDIR /app
 COPY package*.json ./
 COPY .env .env
 
-RUN echo "📦 Installing dependencies..." \
-    && npm install \
-    && echo "✅ Done installing dependencies."
+RUN npm ci
 
 COPY . .
 

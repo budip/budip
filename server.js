@@ -1,6 +1,5 @@
 // Import required modules
 const express = require('express');
-const bodyParser = require('body-parser');
 const { OpenAI } = require('openai');
 require('dotenv').config();
 
@@ -25,7 +24,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(bodyParser.json());
+app.use(express.json());
 app.use(express.static('public')); // Serve static files like index.html
 
 // Health check endpoint
